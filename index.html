@@ -1,0 +1,1642 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>C# Quest</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Share+Tech+Mono&family=Rajdhani:wght@400;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.css">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/theme/dracula.min.css">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/codemirror.min.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/codemirror/5.65.16/mode/clike/clike.min.js"></script>
+<style>
+  :root {
+    --bg:        #0a0c10;
+    --bg2:       #0f1318;
+    --bg3:       #161b24;
+    --border:    #1e2a3a;
+    --green:     #00ff87;
+    --green-dim: #00c96a;
+    --yellow:    #ffd93d;
+    --orange:    #ff6b35;
+    --blue:      #4fc3f7;
+    --purple:    #b388ff;
+    --red:       #ff5252;
+    --text:      #c9d1d9;
+    --text-dim:  #586069;
+    --locked:    #2a2a3a;
+  }
+
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+
+  body {
+    background: var(--bg);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 16px;
+    min-height: 100vh;
+    overflow-x: hidden;
+  }
+
+  /* SCANLINES */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background: repeating-linear-gradient(
+      0deg,
+      transparent,
+      transparent 2px,
+      rgba(0,0,0,0.08) 2px,
+      rgba(0,0,0,0.08) 4px
+    );
+    pointer-events: none;
+    z-index: 9999;
+  }
+
+  /* GRID NOISE BG */
+  body::after {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,255,135,0.02) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,255,135,0.02) 1px, transparent 1px);
+    background-size: 40px 40px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ─── LAYOUT ─── */
+  .app { display: flex; height: 100vh; position: relative; z-index: 1; }
+
+  /* ─── SIDEBAR ─── */
+  .sidebar {
+    width: 300px;
+    min-width: 300px;
+    background: var(--bg2);
+    border-right: 1px solid var(--border);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  .logo {
+    padding: 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg3);
+  }
+
+  .logo-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 11px;
+    color: var(--green);
+    text-shadow: 0 0 20px rgba(0,255,135,0.5);
+    letter-spacing: 2px;
+    line-height: 1.8;
+  }
+
+  .logo-sub {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+    margin-top: 6px;
+  }
+
+  /* XP BAR */
+  .xp-panel {
+    padding: 16px 20px;
+    border-bottom: 1px solid var(--border);
+    background: var(--bg3);
+  }
+
+  .xp-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 8px;
+  }
+
+  .xp-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 1px;
+  }
+
+  .xp-value {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 8px;
+    color: var(--yellow);
+  }
+
+  .xp-track {
+    height: 6px;
+    background: var(--border);
+    border-radius: 3px;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .xp-fill {
+    height: 100%;
+    background: linear-gradient(90deg, var(--green), var(--yellow));
+    border-radius: 3px;
+    transition: width 0.6s cubic-bezier(0.34, 1.56, 0.64, 1);
+    box-shadow: 0 0 8px rgba(0,255,135,0.5);
+    width: 0%;
+  }
+
+  /* CONQUISTAS */
+  .achievements-panel {
+    padding: 14px 20px;
+    border-bottom: 1px solid var(--border);
+  }
+
+  .panel-title {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin-bottom: 10px;
+  }
+
+  .achievements-grid {
+    display: flex;
+    gap: 6px;
+    flex-wrap: wrap;
+  }
+
+  .badge {
+    width: 34px;
+    height: 34px;
+    border-radius: 6px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    background: var(--locked);
+    border: 1px solid var(--border);
+    cursor: default;
+    transition: all 0.3s;
+    position: relative;
+    filter: grayscale(1) opacity(0.35);
+  }
+
+  .badge.unlocked {
+    filter: none;
+    background: var(--bg3);
+    border-color: var(--green);
+    box-shadow: 0 0 10px rgba(0,255,135,0.25);
+  }
+
+  .badge .tooltip {
+    position: absolute;
+    bottom: calc(100% + 8px);
+    left: 50%;
+    transform: translateX(-50%);
+    background: var(--bg3);
+    border: 1px solid var(--border);
+    color: var(--text);
+    font-family: 'Rajdhani', sans-serif;
+    font-size: 11px;
+    font-weight: 600;
+    white-space: nowrap;
+    padding: 4px 8px;
+    border-radius: 4px;
+    pointer-events: none;
+    opacity: 0;
+    transition: opacity 0.2s;
+    z-index: 10;
+  }
+
+  .badge:hover .tooltip { opacity: 1; }
+
+  /* LISTA DE EXERCÍCIOS */
+  .exercises-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 10px 0;
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .level-group {}
+
+  .level-header {
+    padding: 10px 20px 6px;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+  }
+
+  .level-dot {
+    width: 8px; height: 8px;
+    border-radius: 50%;
+    flex-shrink: 0;
+  }
+
+  .level-name {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    text-transform: uppercase;
+    letter-spacing: 1px;
+    font-weight: 700;
+  }
+
+  .level-xp {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    margin-left: auto;
+  }
+
+  .ex-item {
+    padding: 10px 20px 10px 36px;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: background 0.15s;
+    border-left: 3px solid transparent;
+    position: relative;
+  }
+
+  .ex-item:hover { background: rgba(255,255,255,0.03); }
+
+  .ex-item.active {
+    background: rgba(0,255,135,0.05);
+    border-left-color: var(--green);
+  }
+
+  .ex-item.locked {
+    opacity: 0.35;
+    cursor: not-allowed;
+  }
+
+  .ex-item.done .ex-name { color: var(--green-dim); }
+
+  .ex-num {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    min-width: 24px;
+  }
+
+  .ex-name {
+    font-size: 13px;
+    font-weight: 600;
+    flex: 1;
+    line-height: 1.2;
+  }
+
+  .ex-status {
+    font-size: 13px;
+    flex-shrink: 0;
+  }
+
+  .ex-xp {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--yellow);
+    flex-shrink: 0;
+  }
+
+  /* ─── MAIN ─── */
+  .main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+
+  /* TOPBAR */
+  .topbar {
+    height: 56px;
+    background: var(--bg2);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 24px;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  .topbar-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 9px;
+    color: var(--green);
+    text-shadow: 0 0 12px rgba(0,255,135,0.4);
+  }
+
+  .topbar-level {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--text-dim);
+  }
+
+  .topbar-xp-badge {
+    margin-left: auto;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--yellow);
+    background: rgba(255,217,61,0.08);
+    border: 1px solid rgba(255,217,61,0.2);
+    padding: 4px 12px;
+    border-radius: 4px;
+  }
+
+  .btn-done {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    padding: 7px 16px;
+    border-radius: 4px;
+    border: 1px solid var(--green);
+    background: rgba(0,255,135,0.08);
+    color: var(--green);
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+  }
+
+  .btn-done:hover {
+    background: rgba(0,255,135,0.15);
+    box-shadow: 0 0 12px rgba(0,255,135,0.3);
+  }
+
+  .btn-done.done-state {
+    border-color: var(--text-dim);
+    color: var(--text-dim);
+    background: transparent;
+  }
+
+  /* CONTENT AREA */
+  .content {
+    flex: 1;
+    display: flex;
+    overflow: hidden;
+  }
+
+  /* ENUNCIADO */
+  .enunciado {
+    width: 340px;
+    min-width: 340px;
+    border-right: 1px solid var(--border);
+    overflow-y: auto;
+    padding: 24px;
+    background: var(--bg2);
+    scrollbar-width: thin;
+    scrollbar-color: var(--border) transparent;
+  }
+
+  .ex-header {
+    margin-bottom: 20px;
+  }
+
+  .ex-tag {
+    display: inline-block;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    margin-bottom: 10px;
+    letter-spacing: 1px;
+  }
+
+  .ex-full-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    line-height: 1.8;
+    color: #fff;
+    margin-bottom: 12px;
+  }
+
+  .ex-xp-big {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--yellow);
+  }
+
+  .section-label {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    text-transform: uppercase;
+    letter-spacing: 2px;
+    margin: 20px 0 10px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+
+  .section-label::after {
+    content: '';
+    flex: 1;
+    height: 1px;
+    background: var(--border);
+  }
+
+  .description {
+    font-size: 14px;
+    font-weight: 400;
+    line-height: 1.7;
+    color: var(--text);
+  }
+
+  .req-list {
+    list-style: none;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .req-list li {
+    font-size: 13px;
+    font-weight: 600;
+    line-height: 1.5;
+    padding-left: 18px;
+    position: relative;
+    color: var(--text);
+  }
+
+  .req-list li::before {
+    content: '▸';
+    position: absolute;
+    left: 0;
+    color: var(--green);
+    font-size: 10px;
+    top: 3px;
+  }
+
+  .concepts-list {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+  }
+
+  .concept-tag {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    padding: 3px 8px;
+    border-radius: 3px;
+    background: rgba(79,195,247,0.08);
+    border: 1px solid rgba(79,195,247,0.2);
+    color: var(--blue);
+  }
+
+  .tip-box {
+    margin-top: 6px;
+    padding: 12px 14px;
+    background: rgba(255,217,61,0.05);
+    border: 1px solid rgba(255,217,61,0.15);
+    border-radius: 6px;
+    border-left: 3px solid var(--yellow);
+    font-size: 13px;
+    font-weight: 500;
+    line-height: 1.6;
+    color: rgba(255,217,61,0.85);
+  }
+
+  .code-block {
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    padding: 12px;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--green);
+    line-height: 1.8;
+    white-space: pre;
+    overflow-x: auto;
+  }
+
+  /* EDITOR */
+  .editor-panel {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    background: var(--bg);
+  }
+
+  .editor-topbar {
+    height: 36px;
+    background: var(--bg3);
+    border-bottom: 1px solid var(--border);
+    display: flex;
+    align-items: center;
+    padding: 0 16px;
+    gap: 16px;
+    flex-shrink: 0;
+  }
+
+  .editor-tab {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 11px;
+    color: var(--text);
+    padding: 0 4px;
+    border-bottom: 2px solid var(--green);
+  }
+
+  .editor-actions {
+    margin-left: auto;
+    display: flex;
+    gap: 8px;
+  }
+
+  .btn-copy {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    padding: 4px 10px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 1px;
+  }
+
+  .btn-copy:hover {
+    border-color: var(--blue);
+    color: var(--blue);
+  }
+
+  .btn-reset {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 10px;
+    padding: 4px 10px;
+    border-radius: 3px;
+    border: 1px solid var(--border);
+    background: transparent;
+    color: var(--text-dim);
+    cursor: pointer;
+    transition: all 0.15s;
+    letter-spacing: 1px;
+  }
+
+  .btn-reset:hover {
+    border-color: var(--orange);
+    color: var(--orange);
+  }
+
+  .editor-wrap {
+    flex: 1;
+    overflow: hidden;
+    position: relative;
+  }
+
+  .CodeMirror {
+    height: 100% !important;
+    font-family: 'Share Tech Mono', monospace !important;
+    font-size: 14px !important;
+    line-height: 1.6 !important;
+    background: #0d1117 !important;
+  }
+
+  .CodeMirror-scroll { padding-bottom: 20px; }
+
+  /* WELCOME SCREEN */
+  .welcome {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    padding: 40px;
+    text-align: center;
+  }
+
+  .welcome-icon {
+    font-size: 48px;
+    animation: float 3s ease-in-out infinite;
+  }
+
+  @keyframes float {
+    0%, 100% { transform: translateY(0); }
+    50% { transform: translateY(-10px); }
+  }
+
+  .welcome-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 12px;
+    color: var(--green);
+    text-shadow: 0 0 20px rgba(0,255,135,0.4);
+    line-height: 2;
+  }
+
+  .welcome-sub {
+    font-size: 14px;
+    color: var(--text-dim);
+    max-width: 360px;
+    line-height: 1.7;
+  }
+
+  .welcome-arrow {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    color: var(--green);
+    animation: blink 1.2s step-end infinite;
+  }
+
+  @keyframes blink {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0; }
+  }
+
+  /* TOAST */
+  .toast {
+    position: fixed;
+    bottom: 24px;
+    right: 24px;
+    background: var(--bg3);
+    border: 1px solid var(--green);
+    color: var(--green);
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 12px;
+    padding: 12px 20px;
+    border-radius: 6px;
+    box-shadow: 0 0 20px rgba(0,255,135,0.2);
+    z-index: 1000;
+    transform: translateY(80px);
+    opacity: 0;
+    transition: all 0.4s cubic-bezier(0.34, 1.56, 0.64, 1);
+    letter-spacing: 1px;
+  }
+
+  .toast.show {
+    transform: translateY(0);
+    opacity: 1;
+  }
+
+  /* LOCKED OVERLAY */
+  .locked-screen {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 14px;
+    text-align: center;
+    padding: 40px;
+  }
+
+  .locked-icon { font-size: 48px; filter: grayscale(1) opacity(0.5); }
+
+  .locked-title {
+    font-family: 'Press Start 2P', monospace;
+    font-size: 10px;
+    color: var(--text-dim);
+    line-height: 2;
+  }
+
+  .locked-sub {
+    font-size: 13px;
+    color: var(--text-dim);
+    max-width: 300px;
+    line-height: 1.7;
+  }
+
+  /* SCROLLBAR */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--border); border-radius: 3px; }
+
+  /* LEVEL COLORS */
+  .lvl1 .level-dot { background: var(--green); }
+  .lvl1 .level-name { color: var(--green); }
+  .lvl2 .level-dot { background: var(--yellow); }
+  .lvl2 .level-name { color: var(--yellow); }
+  .lvl3 .level-dot { background: var(--orange); }
+  .lvl3 .level-name { color: var(--orange); }
+
+  .tag-lvl1 { background: rgba(0,255,135,0.1); border: 1px solid rgba(0,255,135,0.2); color: var(--green); }
+  .tag-lvl2 { background: rgba(255,217,61,0.1); border: 1px solid rgba(255,217,61,0.2); color: var(--yellow); }
+  .tag-lvl3 { background: rgba(255,107,53,0.1); border: 1px solid rgba(255,107,53,0.2); color: var(--orange); }
+
+  /* SAVE PANEL */
+  .save-panel {
+    padding: 12px 20px;
+    border-top: 1px solid var(--border);
+    background: var(--bg3);
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    flex-shrink: 0;
+  }
+
+  .save-status {
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    color: var(--text-dim);
+    text-align: center;
+    letter-spacing: 1px;
+  }
+
+  .save-status span {
+    color: var(--green);
+  }
+
+  .save-buttons {
+    display: flex;
+    gap: 6px;
+  }
+
+  .btn-save {
+    flex: 1;
+    font-family: 'Share Tech Mono', monospace;
+    font-size: 9px;
+    padding: 7px 4px;
+    border-radius: 4px;
+    cursor: pointer;
+    transition: all 0.2s;
+    letter-spacing: 1px;
+    text-transform: uppercase;
+    text-align: center;
+  }
+
+  .btn-save-export {
+    border: 1px solid rgba(79,195,247,0.4);
+    background: rgba(79,195,247,0.06);
+    color: var(--blue);
+  }
+
+  .btn-save-export:hover {
+    background: rgba(79,195,247,0.12);
+    box-shadow: 0 0 8px rgba(79,195,247,0.2);
+  }
+
+  .btn-save-import {
+    border: 1px solid rgba(179,136,255,0.4);
+    background: rgba(179,136,255,0.06);
+    color: var(--purple);
+  }
+
+  .btn-save-import:hover {
+    background: rgba(179,136,255,0.12);
+    box-shadow: 0 0 8px rgba(179,136,255,0.2);
+  }
+</style>
+</head>
+<body>
+
+<div class="app">
+
+  <!-- ═══ SIDEBAR ═══ -->
+  <aside class="sidebar">
+    <div class="logo">
+      <div class="logo-title">C# QUEST</div>
+      <div class="logo-sub">> aprenda programando</div>
+    </div>
+
+    <div class="xp-panel">
+      <div class="xp-header">
+        <span class="xp-label">Progresso</span>
+        <span class="xp-value" id="xpDisplay">0 / 2700 XP</span>
+      </div>
+      <div class="xp-track">
+        <div class="xp-fill" id="xpFill"></div>
+      </div>
+    </div>
+
+    <div class="achievements-panel">
+      <div class="panel-title">Conquistas</div>
+      <div class="achievements-grid" id="achievementsGrid"></div>
+    </div>
+
+    <div class="exercises-list" id="exercisesList"></div>
+
+    <div class="save-panel">
+      <div class="save-status" id="saveStatus">AUTOSAVE: <span>aguardando...</span></div>
+      <div class="save-buttons">
+        <button class="btn-save btn-save-export" onclick="exportProgress()">&#x2B07; Exportar</button>
+        <button class="btn-save btn-save-import" onclick="document.getElementById('importInput').click()">&#x2B06; Importar</button>
+        <input type="file" id="importInput" accept=".json" style="display:none" onchange="importProgress(event)">
+      </div>
+    </div>
+  </aside>
+
+  <!-- ═══ MAIN ═══ -->
+  <main class="main">
+    <div class="topbar">
+      <span class="topbar-title" id="topbarTitle">SELECT A QUEST</span>
+      <span class="topbar-level" id="topbarLevel"></span>
+      <div style="margin-left:auto; display:flex; align-items:center; gap:12px;">
+        <span class="topbar-xp-badge" id="topbarXp" style="display:none"></span>
+        <button class="btn-done" id="btnDone" style="display:none" onclick="toggleDone()">
+          ✓ Marcar como Concluído
+        </button>
+      </div>
+    </div>
+
+    <div class="content" id="mainContent">
+      <div class="welcome">
+        <div class="welcome-icon">⚔️</div>
+        <div class="welcome-title">BEM-VINDO,<br>AVENTUREIRO</div>
+        <div class="welcome-sub">Selecione um exercício na barra lateral para começar sua jornada.</div>
+        <div class="welcome-arrow">◄ escolha um exercício</div>
+      </div>
+    </div>
+  </main>
+
+</div>
+
+<div class="toast" id="toast"></div>
+
+<script>
+// ═══════════════════════════════════════════
+//  DATA
+// ═══════════════════════════════════════════
+const TOTAL_XP = 2700;
+
+const levels = [
+  {
+    id: 1,
+    name: 'Nível 1 — Lógica',
+    cls: 'lvl1',
+    tagCls: 'tag-lvl1',
+    color: '#00ff87',
+    xp: 100,
+    exercises: [
+      {
+        id: 1,
+        name: 'Calculadora',
+        description: 'Crie uma calculadora interativa no console que leia dois números e uma operação escolhida pelo usuário, execute o cálculo e exiba o resultado.',
+        requirements: [
+          'Peça dois números ao usuário',
+          'Exiba um menu com as 4 operações: adição, subtração, multiplicação, divisão',
+          'Calcule e exiba o resultado da operação escolhida',
+          'Trate a divisão por zero com uma mensagem de erro',
+          'Pergunte se o usuário quer fazer outro cálculo e repita se sim',
+        ],
+        concepts: ['Console.ReadLine()', 'Convert.ToDouble()', 'switch', 'while'],
+        tip: 'Use double para os números, não int — assim 5 / 2 dará 2,5 e não 2.',
+        template: `// ============================================================
+//  EX01 — Calculadora
+//  Nível 1 | 100 XP
+// ============================================================
+//  Instruções:
+//  - Não apague os comentários TODO
+//  - Complete cada TODO com o código pedido
+//  - Rode o programa e teste com valores diferentes
+// ============================================================
+
+using System;
+
+class Calculadora
+{
+    static void Main(string[] args)
+    {
+        Console.WriteLine("=== Calculadora ===\\n");
+
+        // TODO: Peça ao usuário o primeiro número e armazene em uma variável
+
+
+        // TODO: Peça ao usuário o segundo número e armazene em outra variável
+
+
+        // TODO: Exiba um menu com as operações disponíveis:
+        //       1 - Adição  2 - Subtração  3 - Multiplicação  4 - Divisão
+
+
+        // TODO: Leia a opção escolhida pelo usuário
+
+
+        // TODO: Calcule e exiba o resultado com base na opção
+        //       Lembre-se: divisão por zero deve exibir uma mensagem de erro!
+
+
+        // TODO: Pergunte se o usuário quer fazer outro cálculo e repita se sim
+
+    }
+}`,
+      },
+      {
+        id: 2,
+        name: 'Conversor de Temperatura',
+        description: 'Crie um conversor de temperatura interativo que suporte múltiplas conversões e exiba os resultados formatados.',
+        requirements: [
+          'Exibir menu com as conversões disponíveis',
+          'Converter Celsius → Fahrenheit e Fahrenheit → Celsius',
+          'Converter Celsius → Kelvin',
+          'Exibir resultado com 2 casas decimais',
+          'Repetir até o usuário optar por sair',
+        ],
+        concepts: ['switch', 'double', 'Math', 'Console.ReadLine()'],
+        tip: '°F = (°C × 9/5) + 32 | °C = (°F - 32) × 5/9 | K = °C + 273.15',
+        template: `// ============================================================
+//  EX02 — Conversor de Temperatura
+//  Nível 1 | 100 XP
+// ============================================================
+
+using System;
+
+class ConversorTemperatura
+{
+    static void Main(string[] args)
+    {
+        // TODO: Implemente o conversor de temperatura seguindo os requisitos
+    }
+}`,
+      },
+      {
+        id: 3,
+        name: 'Par, Ímpar ou Primo',
+        description: 'Leia um número inteiro do usuário e informe se ele é par ou ímpar, e se é primo ou não.',
+        requirements: [
+          'Pedir um número inteiro ao usuário',
+          'Informar se é par ou ímpar',
+          'Informar se é primo ou não',
+          'Repetir até o usuário digitar 0 para sair',
+        ],
+        concepts: ['if/else', 'for', 'while', '%', 'Math.Sqrt()'],
+        tip: 'Um número é primo se só é divisível por 1 e por ele mesmo. Teste os divisores de 2 até √n.',
+        template: `// ============================================================
+//  EX03 — Par, Ímpar ou Primo
+//  Nível 1 | 100 XP
+// ============================================================
+
+using System;
+
+class ParImparPrimo
+{
+    static void Main(string[] args)
+    {
+        // TODO: Implemente o verificador seguindo os requisitos
+    }
+}`,
+      },
+      {
+        id: 4,
+        name: 'Tabuada',
+        description: 'Peça um número ao usuário e exiba a tabuada completa desse número de 1 a 10.',
+        requirements: [
+          'Pedir um número ao usuário',
+          'Exibir a tabuada de 1 a 10 no formato: N x I = R',
+          'Perguntar se o usuário quer ver outra tabuada',
+        ],
+        concepts: ['for', 'Console.WriteLine()', 'while'],
+        tip: null,
+        example: '5 x 1 = 5\n5 x 2 = 10\n...\n5 x 10 = 50',
+        template: `// ============================================================
+//  EX04 — Tabuada
+//  Nível 1 | 100 XP
+// ============================================================
+
+using System;
+
+class Tabuada
+{
+    static void Main(string[] args)
+    {
+        // TODO: Implemente a tabuada seguindo os requisitos
+    }
+}`,
+      },
+      {
+        id: 5,
+        name: 'Adivinhe o Número',
+        description: 'Crie um jogo onde o computador gera um número aleatório entre 1 e 100 e o jogador tem 7 tentativas para adivinhar.',
+        requirements: [
+          'Gerar um número aleatório entre 1 e 100',
+          'Dar ao jogador 7 tentativas',
+          'A cada tentativa errada, dizer se o número é maior ou menor',
+          'Ao acertar, mostrar em quantas tentativas conseguiu',
+          'Se esgotar as tentativas, revelar o número secreto',
+        ],
+        concepts: ['Random', 'while', 'if/else', 'int'],
+        tip: 'Use Random rnd = new Random() e rnd.Next(1, 101) para gerar o número.',
+        template: `// ============================================================
+//  EX05 — Adivinhe o Número
+//  Nível 1 | 100 XP
+// ============================================================
+
+using System;
+
+class AdvinheONumero
+{
+    static void Main(string[] args)
+    {
+        // TODO: Implemente o jogo seguindo os requisitos
+    }
+}`,
+      },
+    ],
+  },
+  {
+    id: 2,
+    name: 'Nível 2 — Listas',
+    cls: 'lvl2',
+    tagCls: 'tag-lvl2',
+    color: '#ffd93d',
+    xp: 200,
+    requiresLevel: 1,
+    exercises: [
+      {
+        id: 6,
+        name: 'Média de Notas',
+        description: 'Cadastre N alunos com suas notas e calcule médias, exibindo aprovados e reprovados.',
+        requirements: [
+          'Perguntar quantos alunos serão cadastrados',
+          'Para cada aluno, ler o nome e a nota (0 a 10)',
+          'Calcular a média da turma',
+          'Listar alunos aprovados (nota ≥ 7) e reprovados',
+          'Exibir o maior e o menor nota da turma',
+        ],
+        concepts: ['List<T>', 'foreach', 'LINQ básico', 'struct ou class simples'],
+        tip: 'Crie uma struct ou classe Aluno com propriedades Nome e Nota para organizar os dados.',
+        template: `// ============================================================
+//  EX06 — Média de Notas
+//  Nível 2 | 200 XP
+// ============================================================
+
+using System;
+using System.Collections.Generic;
+
+class MediaNotas
+{
+    // TODO: Crie uma struct ou classe Aluno com Nome e Nota
+
+    static void Main(string[] args)
+    {
+        // TODO: Implemente o cadastro e exibição de notas
+    }
+}`,
+      },
+      {
+        id: 7,
+        name: 'Contador de Palavras',
+        description: 'Leia uma frase do usuário e faça análises sobre o texto: quantidade de palavras, vogais, e a palavra mais longa.',
+        requirements: [
+          'Ler uma frase digitada pelo usuário',
+          'Contar e exibir o número de palavras',
+          'Contar e exibir o número de vogais',
+          'Encontrar e exibir a palavra mais longa',
+          'Exibir as palavras em ordem alfabética',
+        ],
+        concepts: ['string.Split()', 'foreach', 'string[]', 'Array.Sort()'],
+        tip: 'Use frase.Split(\' \') para separar as palavras em um array.',
+        template: `// ============================================================
+//  EX07 — Contador de Palavras
+//  Nível 2 | 200 XP
+// ============================================================
+
+using System;
+
+class ContadorPalavras
+{
+    static void Main(string[] args)
+    {
+        // TODO: Implemente o contador de palavras seguindo os requisitos
+    }
+}`,
+      },
+      {
+        id: 8,
+        name: 'Palíndromo',
+        description: 'Verifique se uma palavra ou frase digitada pelo usuário é um palíndromo.',
+        requirements: [
+          'Ler uma palavra ou frase do usuário',
+          'Ignorar espaços e maiúsculas/minúsculas na verificação',
+          'Informar se é palíndromo ou não',
+          'Repetir até o usuário querer sair',
+          'Exibir exemplos de palíndromos ao final',
+        ],
+        concepts: ['string', 'ToLower()', 'Replace()', 'Array.Reverse()'],
+        tip: 'Exemplos: "arara", "ovo", "A man a plan a canal Panama" (sem espaços).',
+        template: `// ============================================================
+//  EX08 — Palíndromo
+//  Nível 2 | 200 XP
+// ============================================================
+
+using System;
+
+class Palindromo
+{
+    static void Main(string[] args)
+    {
+        // TODO: Implemente o verificador de palíndromo seguindo os requisitos
+    }
+}`,
+      },
+      {
+        id: 9,
+        name: 'Agenda de Contatos',
+        description: 'Crie uma agenda de contatos em memória com operações completas de CRUD.',
+        requirements: [
+          'Adicionar contato (nome, telefone, email)',
+          'Listar todos os contatos',
+          'Buscar contato por nome',
+          'Remover contato pelo nome',
+          'Menu interativo com todas as opções',
+        ],
+        concepts: ['List<T>', 'class', 'foreach', 'LINQ', 'métodos'],
+        tip: 'Crie uma classe Contato e uma classe Agenda separadas para organizar melhor o código.',
+        template: `// ============================================================
+//  EX09 — Agenda de Contatos
+//  Nível 2 | 200 XP
+// ============================================================
+
+using System;
+using System.Collections.Generic;
+
+// TODO: Crie a classe Contato com as propriedades necessárias
+
+// TODO: Crie a classe Agenda com os métodos de CRUD
+
+class Program
+{
+    static void Main(string[] args)
+    {
+        // TODO: Implemente o menu interativo da agenda
+    }
+}`,
+      },
+    ],
+  },
+  {
+    id: 3,
+    name: 'Nível 3 — POO',
+    cls: 'lvl3',
+    tagCls: 'tag-lvl3',
+    color: '#ff6b35',
+    xp: 400,
+    requiresLevel: 2,
+    exercises: [
+      {
+        id: 10,
+        name: 'Banco Simples',
+        description: 'Implemente um sistema bancário com herança, encapsulamento e polimorfismo.',
+        requirements: [
+          'Classe base Conta com saldo, titular e número',
+          'ContaCorrente com limite de cheque especial',
+          'ContaPoupança com taxa de rendimento',
+          'Operações de saque, depósito e extrato',
+          'Transferência entre contas',
+        ],
+        concepts: ['class', 'herança', 'virtual/override', 'encapsulamento', 'polimorfismo'],
+        tip: 'Use protected para o saldo na classe base — as filhas precisam acessá-lo, mas código externo não.',
+        template: `// ============================================================
+//  EX10 — Banco Simples
+//  Nível 3 | 400 XP
+// ============================================================
+
+using System;
+using System.Collections.Generic;
+
+// TODO: Implemente a classe base Conta
+// TODO: Implemente ContaCorrente herdando de Conta
+// TODO: Implemente ContaPoupanca herdando de Conta
+
+class Program
+{
+    static void Main(string[] args)
+    {
+        // TODO: Crie contas e teste todas as operações
+    }
+}`,
+      },
+      {
+        id: 11,
+        name: 'Estacionamento',
+        description: 'Crie um sistema de controle de estacionamento com vagas, veículos e cálculo de tarifas.',
+        requirements: [
+          'Classe Veiculo com placa, modelo e tipo (carro/moto)',
+          'Classe Vaga com número, tipo e status',
+          'Registrar entrada e saída com horário',
+          'Calcular valor a pagar por hora (carro R$5/h, moto R$3/h)',
+          'Exibir relatório de vagas ocupadas e livres',
+        ],
+        concepts: ['class', 'DateTime', 'List<T>', 'enum', 'métodos'],
+        tip: 'Use DateTime.Now para registrar entrada/saída e TimeSpan para calcular a diferença.',
+        template: `// ============================================================
+//  EX11 — Estacionamento
+//  Nível 3 | 400 XP
+// ============================================================
+
+using System;
+using System.Collections.Generic;
+
+// TODO: Crie o enum TipoVeiculo
+// TODO: Implemente a classe Veiculo
+// TODO: Implemente a classe Vaga
+// TODO: Implemente a classe Estacionamento com as operações
+
+class Program
+{
+    static void Main(string[] args)
+    {
+        // TODO: Crie o estacionamento e teste as operações
+    }
+}`,
+      },
+      {
+        id: 12,
+        name: 'Jogo de Batalha RPG',
+        description: 'Crie um jogo de batalha por turnos com herança, polimorfismo e mecânicas de RPG.',
+        requirements: [
+          'Classe base Personagem com HP, ataque e defesa',
+          'Herói e Inimigo com habilidades especiais',
+          'Sistema de batalha por turnos',
+          'Habilidade especial com cooldown (a cada 3 turnos)',
+          'Exibir log de batalha com dano causado e HP restante',
+        ],
+        concepts: ['herança', 'abstract', 'virtual/override', 'Random', 'List<T>'],
+        tip: 'Use um método virtual Atacar() na base e sobrescreva nas classes filhas para o ataque especial.',
+        template: `// ============================================================
+//  EX12 — Jogo de Batalha RPG
+//  Nível 3 | 400 XP
+// ============================================================
+
+using System;
+
+// TODO: Crie a classe abstrata ou base Personagem
+// TODO: Implemente Heroi herdando de Personagem
+// TODO: Implemente Inimigo herdando de Personagem
+// TODO: Implemente a classe Batalha com o loop de turnos
+
+class Program
+{
+    static void Main(string[] args)
+    {
+        // TODO: Crie os personagens e inicie a batalha
+    }
+}`,
+      },
+    ],
+  },
+];
+
+const achievements = [
+  { id: 'first',    icon: '🌱', label: 'Primeira Linha',    desc: 'Concluir o EX01',              check: (done) => done.has(1) },
+  { id: 'streak3',  icon: '🔥', label: 'Em Chamas',         desc: '3 exercícios seguidos',         check: (done) => checkStreak(done, 3) },
+  { id: 'lvl1',     icon: '⚡', label: 'Mestre da Lógica',  desc: 'Zerar o Nível 1',               check: (done) => [1,2,3,4,5].every(i => done.has(i)) },
+  { id: 'lvl2',     icon: '🧠', label: 'Pensador',          desc: 'Zerar o Nível 2',               check: (done) => [6,7,8,9].every(i => done.has(i)) },
+  { id: 'lvl3',     icon: '👑', label: 'Programador',       desc: 'Zerar o Nível 3',               check: (done) => [10,11,12].every(i => done.has(i)) },
+  { id: 'legend',   icon: '💎', label: 'Lendário',          desc: 'Todos os exercícios completos', check: (done) => done.size === 12 },
+];
+
+function checkStreak(done, n) {
+  const allIds = levels.flatMap(l => l.exercises.map(e => e.id));
+  let streak = 0;
+  for (const id of allIds) {
+    if (done.has(id)) { streak++; if (streak >= n) return true; }
+    else streak = 0;
+  }
+  return false;
+}
+
+// ═══════════════════════════════════════════
+//  PERSISTÊNCIA
+// ═══════════════════════════════════════════
+const STORAGE_KEY = 'csharp-quest-save';
+
+function saveToLocalStorage() {
+  const data = {
+    version: 1,
+    savedAt: new Date().toISOString(),
+    done: [...done],
+    codes: Object.fromEntries(
+      Object.entries(userCodes).filter(([, v]) => v !== null)
+    ),
+  };
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
+
+  const el = document.getElementById('saveStatus');
+  if (el) {
+    const time = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+    el.innerHTML = `AUTOSAVE: <span>salvo às ${time}</span>`;
+  }
+}
+
+function loadFromLocalStorage() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return;
+    const data = JSON.parse(raw);
+    (data.done || []).forEach(id => done.add(id));
+    Object.entries(data.codes || {}).forEach(([id, code]) => {
+      userCodes[parseInt(id)] = code;
+    });
+    // Marca conquistas como já desbloqueadas para não disparar toast no load
+    achievements.forEach(a => { a._wasUnlocked = a.check(done); });
+  } catch (e) {
+    console.warn('Erro ao carregar save:', e);
+  }
+}
+
+function exportProgress() {
+  // Salva código atual do editor antes de exportar
+  if (editor && currentExercise) {
+    userCodes[currentExercise.id] = editor.getValue();
+  }
+
+  const data = {
+    version: 1,
+    exportedAt: new Date().toISOString(),
+    done: [...done],
+    codes: Object.fromEntries(
+      Object.entries(userCodes).filter(([, v]) => v !== null)
+    ),
+  };
+
+  const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = `csharp-quest-save-${new Date().toISOString().slice(0,10)}.json`;
+  a.click();
+  URL.revokeObjectURL(url);
+  showToast('Progresso exportado com sucesso!');
+}
+
+function importProgress(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+
+  const reader = new FileReader();
+  reader.onload = (e) => {
+    try {
+      const data = JSON.parse(e.target.result);
+      if (!data.version || !Array.isArray(data.done)) throw new Error('Formato inválido');
+
+      done.clear();
+      Object.keys(userCodes).forEach(k => { userCodes[k] = null; });
+
+      data.done.forEach(id => done.add(id));
+      Object.entries(data.codes || {}).forEach(([id, code]) => {
+        userCodes[parseInt(id)] = code;
+      });
+
+      achievements.forEach(a => { a._wasUnlocked = a.check(done); });
+
+      // Se tinha exercício aberto, recarrega com código importado
+      if (currentExercise) {
+        selectExercise(currentExercise.level.id, currentExercise.id);
+      }
+
+      saveToLocalStorage();
+      renderSidebar();
+      showToast('Progresso importado com sucesso!');
+    } catch (err) {
+      showToast('Erro: arquivo inválido.');
+    }
+  };
+  reader.readAsText(file);
+  // Limpa o input para permitir reimportar o mesmo arquivo
+  event.target.value = '';
+}
+
+// ═══════════════════════════════════════════
+//  STATE
+// ═══════════════════════════════════════════
+const done = new Set();
+const userCodes = {}; // { [exId]: string | null }
+let currentExercise = null;
+let editor = null;
+let autosaveTimer = null;
+
+// Pré-carrega userCodes com null (sem código salvo ainda)
+levels.forEach(l => l.exercises.forEach(e => { userCodes[e.id] = null; }));
+
+// ═══════════════════════════════════════════
+//  RENDER SIDEBAR
+// ═══════════════════════════════════════════
+function renderSidebar() {
+  // Achievements
+  const grid = document.getElementById('achievementsGrid');
+  grid.innerHTML = achievements.map(a => {
+    const unlocked = a.check(done);
+    return `<div class="badge ${unlocked ? 'unlocked' : ''}" title="${a.label}">
+      ${a.icon}
+      <div class="tooltip">${a.label}<br><span style="color:var(--text-dim);font-size:9px">${a.desc}</span></div>
+    </div>`;
+  }).join('');
+
+  // XP
+  const xp = [...done].reduce((acc, id) => {
+    const level = levels.find(l => l.exercises.find(e => e.id === id));
+    return acc + (level ? level.xp : 0);
+  }, 0);
+  document.getElementById('xpDisplay').textContent = `${xp} / ${TOTAL_XP} XP`;
+  document.getElementById('xpFill').style.width = `${(xp / TOTAL_XP) * 100}%`;
+
+  // Exercises
+  const list = document.getElementById('exercisesList');
+  list.innerHTML = levels.map(level => {
+    const isLocked = level.requiresLevel && !isLevelDone(level.requiresLevel);
+    const exItems = level.exercises.map(ex => {
+      const isDone = done.has(ex.id);
+      const isActive = currentExercise?.id === ex.id;
+      const locked = isLocked;
+      return `<div class="ex-item ${isDone ? 'done' : ''} ${isActive ? 'active' : ''} ${locked ? 'locked' : ''}"
+        onclick="${locked ? '' : `selectExercise(${level.id}, ${ex.id})`}">
+        <span class="ex-num">${String(ex.id).padStart(2, '0')}</span>
+        <span class="ex-name">${ex.name}</span>
+        <span class="ex-status">${isDone ? '✓' : (locked ? '🔒' : '')}</span>
+        <span class="ex-xp">${level.xp} XP</span>
+      </div>`;
+    }).join('');
+
+    const lvlXp = level.exercises.filter(e => done.has(e.id)).length * level.xp;
+    const totalLvlXp = level.exercises.length * level.xp;
+
+    return `<div class="level-group ${level.cls}">
+      <div class="level-header">
+        <div class="level-dot"></div>
+        <span class="level-name">${level.name}</span>
+        <span class="level-xp">${lvlXp}/${totalLvlXp}</span>
+      </div>
+      ${exItems}
+    </div>`;
+  }).join('');
+}
+
+function isLevelDone(levelId) {
+  const level = levels.find(l => l.id === levelId);
+  return level?.exercises.every(e => done.has(e.id));
+}
+
+// ═══════════════════════════════════════════
+//  SELECT EXERCISE
+// ═══════════════════════════════════════════
+function selectExercise(levelId, exId) {
+  const level = levels.find(l => l.id === levelId);
+  const ex = level?.exercises.find(e => e.id === exId);
+  if (!ex) return;
+
+  currentExercise = { ...ex, level };
+
+  // Topbar
+  document.getElementById('topbarTitle').textContent = `EX${String(ex.id).padStart(2,'0')} — ${ex.name.toUpperCase()}`;
+  document.getElementById('topbarLevel').textContent = level.name;
+  const xpBadge = document.getElementById('topbarXp');
+  xpBadge.textContent = `${level.xp} XP`;
+  xpBadge.style.display = 'block';
+
+  const btnDone = document.getElementById('btnDone');
+  btnDone.style.display = 'block';
+  updateBtnDone();
+
+  // Main content
+  const content = document.getElementById('mainContent');
+  content.innerHTML = `
+    <div class="enunciado">
+      <div class="ex-header">
+        <div class="ex-tag ${level.tagCls}">${level.name}</div>
+        <div class="ex-full-title">EX${String(ex.id).padStart(2,'0')}<br>${ex.name}</div>
+        <div class="ex-xp-big">⭐ ${level.xp} XP</div>
+      </div>
+
+      <div class="section-label">Objetivo</div>
+      <div class="description">${ex.description}</div>
+
+      <div class="section-label">Requisitos</div>
+      <ul class="req-list">
+        ${ex.requirements.map(r => `<li>${r}</li>`).join('')}
+      </ul>
+
+      <div class="section-label">Conceitos</div>
+      <div class="concepts-list">
+        ${ex.concepts.map(c => `<span class="concept-tag">${c}</span>`).join('')}
+      </div>
+
+      ${ex.tip ? `
+      <div class="section-label">Dica</div>
+      <div class="tip-box">💡 ${ex.tip}</div>
+      ` : ''}
+
+      ${ex.example ? `
+      <div class="section-label">Exemplo de Saída</div>
+      <div class="code-block">${ex.example}</div>
+      ` : ''}
+    </div>
+
+    <div class="editor-panel">
+      <div class="editor-topbar">
+        <span class="editor-tab">${getFileName(ex.name)}.cs</span>
+        <div class="editor-actions">
+          <button class="btn-copy" onclick="copyCode()">COPIAR</button>
+          <button class="btn-reset" onclick="resetCode()">RESETAR</button>
+        </div>
+      </div>
+      <div class="editor-wrap">
+        <textarea id="codeEditor">${ex.template}</textarea>
+      </div>
+    </div>
+  `;
+
+  // Init CodeMirror
+  const textarea = document.getElementById('codeEditor');
+  const savedCode = userCodes[ex.id];
+  textarea.value = savedCode !== null ? savedCode : ex.template;
+
+  editor = CodeMirror.fromTextArea(textarea, {
+    mode: 'text/x-csharp',
+    theme: 'dracula',
+    lineNumbers: true,
+    indentUnit: 4,
+    tabSize: 4,
+    indentWithTabs: false,
+    lineWrapping: false,
+    autofocus: true,
+  });
+
+  // Autosave: salva 1s após parar de digitar
+  editor.on('change', () => {
+    userCodes[ex.id] = editor.getValue();
+    clearTimeout(autosaveTimer);
+    autosaveTimer = setTimeout(() => saveToLocalStorage(), 1000);
+  });
+
+  setTimeout(() => editor.refresh(), 50);
+  renderSidebar();
+}
+
+function getFileName(name) {
+  return name.replace(/\s+/g, '').replace(/[^a-zA-Z0-9]/g, '');
+}
+
+// ═══════════════════════════════════════════
+//  DONE / XP
+// ═══════════════════════════════════════════
+function toggleDone() {
+  if (!currentExercise) return;
+  const id = currentExercise.id;
+
+  if (done.has(id)) {
+    done.delete(id);
+    showToast(`EX${String(id).padStart(2,'0')} desmarcado`);
+  } else {
+    done.add(id);
+    showToast(`✓ +${currentExercise.level.xp} XP — EX${String(id).padStart(2,'0')} concluído!`);
+    checkNewAchievements();
+  }
+
+  updateBtnDone();
+  renderSidebar();
+  saveToLocalStorage();
+}
+
+function updateBtnDone() {
+  const btn = document.getElementById('btnDone');
+  if (!currentExercise) return;
+  if (done.has(currentExercise.id)) {
+    btn.textContent = '✓ Concluído';
+    btn.classList.add('done-state');
+  } else {
+    btn.textContent = '✓ Marcar como Concluído';
+    btn.classList.remove('done-state');
+  }
+}
+
+function checkNewAchievements() {
+  achievements.forEach(a => {
+    const wasUnlocked = a._wasUnlocked;
+    const isUnlocked = a.check(done);
+    if (isUnlocked && !wasUnlocked) {
+      setTimeout(() => showToast(`🏆 Conquista desbloqueada: ${a.label}!`), 800);
+    }
+    a._wasUnlocked = isUnlocked;
+  });
+}
+
+// ═══════════════════════════════════════════
+//  EDITOR ACTIONS
+// ═══════════════════════════════════════════
+function copyCode() {
+  if (!editor) return;
+  navigator.clipboard.writeText(editor.getValue()).then(() => showToast('Código copiado!'));
+}
+
+function resetCode() {
+  if (!editor || !currentExercise) return;
+  editor.setValue(currentExercise.template);
+  showToast('Código resetado para o template original.');
+}
+
+// ═══════════════════════════════════════════
+//  TOAST
+// ═══════════════════════════════════════════
+let toastTimeout;
+function showToast(msg) {
+  const toast = document.getElementById('toast');
+  toast.textContent = msg;
+  toast.classList.add('show');
+  clearTimeout(toastTimeout);
+  toastTimeout = setTimeout(() => toast.classList.remove('show'), 2800);
+}
+
+// ═══════════════════════════════════════════
+//  INIT
+// ═══════════════════════════════════════════
+loadFromLocalStorage();
+renderSidebar();
+</script>
+</body>
+</html>
